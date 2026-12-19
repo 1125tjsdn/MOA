@@ -673,18 +673,29 @@ class _ReportCard extends StatelessWidget {
           ],
           if (balance case final value?) ...[
             const Divider(),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 4,
+            Row(
               children: [
-                Text('${dateText(end)} 기준'),
-                Text(
-                  money(value, signed: true),
-                  style: TextStyle(
-                    color: balanceColor(value),
-                    fontWeight: FontWeight.bold,
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text('${dateText(end)} 기준', maxLines: 1),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      money(value, signed: true),
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: balanceColor(value),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
               ],

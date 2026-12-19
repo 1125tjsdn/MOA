@@ -65,6 +65,15 @@ void main() {
       expect(find.text('1,000,000'), findsWidgets);
       expect(find.text('−1,000,000'), findsWidgets);
       expect(find.text('1M'), findsNothing);
+      final dateLabel = find.text(
+        '${dateText(calendarDay(DateTime.now()))} 기준',
+      );
+      final balance = find.text('−1,000,000원');
+      expect(
+        tester.getCenter(dateLabel).dy,
+        closeTo(tester.getCenter(balance).dy, 1),
+      );
+
       await tester.tap(find.text('표'));
       await tester.pumpAndSettle();
       expect(find.text('−1,000,000원'), findsWidgets);
