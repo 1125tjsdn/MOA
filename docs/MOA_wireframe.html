@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MOA · 가계부 와이어프레임</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  --page: #dce7f4;
+  --app: #eaf1fa;
+  --surface: #f3f7fd;
+  --ink: #172b47;
+  --bar: #e0eaf8;
+  --primary: #365e96;
+  --grid: #dbe5f1;
+  --axis: #9bafca;
+  color-scheme: light;
+  --muted: #4c607c;
+  --line: #cbd9ea;
+  --control-line: #a7bad4;
+  --accent: #294e83;
+  --accent-hover: #284a79;
+  --accent-soft: #d7e5f7;
+  --income: #336eb1;
+  --expense: #267381;
+  --net: #625c99;
+  --positive: #15803d;
+  --negative: #b91c1c;
+  font: 14px/1.5 Inter, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+body { margin: 0 }
+button, input, select, textarea { font: inherit; color: inherit }
+button, select { min-height: 40px }
+button {
+  padding: 7px 12px; border: 1px solid var(--control-line); border-radius: 9px;
+  background: var(--surface); font-weight: 650; cursor: pointer; white-space: nowrap;
+}
+button:hover { background: var(--accent-soft) }
+:where(button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+button.primary { border-color: var(--control-line); background: var(--primary); color: var(--surface) }
+button.primary:hover { background: var(--accent-hover) }
+button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent) }
+
+.studio {
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center;
+  justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 24px;
+  border-bottom: 1px solid var(--line); background: var(--surface);
+}
+.studio-title { font-size: 15px; font-weight: 800 }
+.studio-controls { display: flex; flex-wrap: wrap; gap: 5px }
+.studio-controls button { min-height: 34px; font-size: 12px }
+main { max-width: 1680px; margin: auto; padding: 24px }
+.device-section { margin-bottom: 42px }
+.section-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px }
+.section-head h2 { margin: 0; font-size: 18px }
+.frames { display: grid; align-items: start; gap: 24px }
+.mobile-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)) }
+.desktop-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 880px), 1fr)) }
+.frame-wrap { min-width: 0; width: 100%; justify-self: center; scroll-margin-top: 110px }
+.mobile-grid .frame-wrap { max-width: 390px }
+.desktop-grid .frame-wrap { max-width: 1120px }
+.frame-name { color: var(--muted); margin-bottom: 8px; font-size: 12px; font-weight: 650 }
+.frame { container-type: inline-size; background: var(--app); border: 1px solid var(--line); border-radius: 18px; overflow: hidden }
+.frame.hit { outline: 2px solid var(--accent); outline-offset: 3px }
+.prototype .frame-wrap { display: none }
+.prototype .frame-wrap.selected { display: block; margin: 0 auto }
+.prototype .frames { display: block }
+.prototype .device-section:not(.current), .prototype .section-head, .prototype .frame-name { display: none }
+body:not(.editing) #downloadBtn, .edit-hint { display: none }
+.editing .edit-hint { display: block; margin-bottom: 12px; color: var(--muted) }
+.editing [data-edit] { outline: 1px dashed var(--accent); outline-offset: 2px; cursor: text }
+
+.appbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 14px 16px; background: var(--bar); border-bottom: 1px solid var(--line);
+}
+.logo { color: var(--accent); font-size: 25px; font-weight: 850; letter-spacing: -.055em; line-height: 1 }
+.action-row {
+  display: inline-flex; align-items: stretch; gap: 0; padding: 2px;
+  border: 1px solid var(--control-line); border-radius: 10px;
+  background: transparent;
+}
+.action-row .transaction-action {
+  min-height: 38px; padding: 5px 10px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--ink); font-size: 13px; font-weight: 650;
+}
+.action-row .transaction-action + .transaction-action {
+  border-left: 1px solid var(--control-line); border-top-left-radius: 0; border-bottom-left-radius: 0;
+}
+.action-row .transaction-action:hover { background: var(--accent-soft) }
+.content { min-width: 0; padding: 16px }
+.view-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px }
+.view-heading h2 { margin: 0 auto 0 0; font-size: 21px; font-weight: 780; letter-spacing: -.035em }
+.view-heading .segments { flex: 0 0 auto }
+.view-heading .segments button { min-width: 42px }
+.history-link { color: var(--accent) }
+.filters { display: grid; gap: 9px; margin-bottom: 10px }
+.filter-selects { display: flex; gap: 8px }
+.filter-selects select, .custom-range input {
+  min-width: 0; min-height: 40px; padding: 6px 9px;
+  border: 1px solid var(--control-line); border-radius: 9px; background: var(--surface);
+}
+.mobile-frame .filter-selects select { flex: 1 1 0; width: 0 }
+.segments {
+  display: flex; min-width: 0; gap: 2px; padding: 3px;
+  border: 1px solid var(--line); border-radius: 11px; background: var(--app);
+}
+.segments button {
+  flex: 1; min-width: 0; min-height: 34px; padding: 3px 6px; border: 1px solid transparent;
+  border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px;
+}
+.segments button:hover { background: var(--accent-soft) }
+.segments button.active { border-color: var(--line); background: var(--surface); color: var(--accent) }
+.period-text, .chart-sub { color: var(--muted); margin: 0 0 10px; font-size: 12px }
+.custom-range { display: flex; align-items: end; flex-wrap: wrap; gap: 7px }
+.custom-range label { flex: 1 1 110px; min-width: 0; display: grid; gap: 3px; color: var(--muted); font-size: 12px }
+.custom-range input { width: 100% }
+[data-error] { color: var(--negative) }
+
+.chart-card, .result-table {
+  min-width: 0; margin-bottom: 12px; padding: 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+}
+.chart-card h3, .result-table h3 { font-size: 15px; letter-spacing: -.02em; margin: 0 0 5px }
+.legend { display: flex; flex-wrap: wrap; gap: 5px 12px; color: var(--muted); margin: 7px 0 4px; font-size: 12px }
+.line-key { display: inline-block; width: 15px; border-top: 2px solid var(--income); margin-right: 5px; vertical-align: middle }
+.line-key.exp { border-color: var(--expense); border-top-style: dashed }
+.line-key.net { border-color: var(--net); border-top-style: dotted }
+.plot { display: block; width: 100%; height: 180px; overflow: visible }
+.cumulative .plot { height: 145px }
+.tick { font-size: 11px; fill: var(--muted) }
+.chart-foot { color: var(--muted); font-size: 11px; margin-top: 3px }
+.balance-summary { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-top: 9px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; margin: 8px 0 0 }
+.balance-summary strong { color: var(--ink); font-size: 17px; font-variant-numeric: tabular-nums }
+[data-detail] { cursor: pointer }
+
+.table-wrap { overflow-x: auto }
+table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums }
+thead, tfoot { background: var(--app) }
+th, td { text-align: right; border-bottom: 1px solid var(--line); padding: 8px 5px; white-space: nowrap }
+th { color: var(--muted); font-weight: 650 }
+th:first-child, td:first-child { text-align: left }
+tfoot td { font-weight: 750; border-bottom: none }
+.date-link { background: none; border: 0; padding: 4px; text-align: left; white-space: normal; color: var(--accent); text-decoration: underline; text-underline-offset: 3px }
+.balance-positive { color: var(--positive) }
+.balance-negative { color: var(--negative) }
+.balance-zero { color: #000 }
+
+.form-panel { max-width: 440px; margin: 0 auto; padding: 17px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px }
+.form-title { font-size: 24px; letter-spacing: -.035em; margin: 0 0 18px }
+.field { display: block; margin-bottom: 14px }
+.field > span { display: block; font-weight: 650; margin-bottom: 5px }
+.field input, .field select, .field textarea { width: 100%; min-height: 44px; padding: 9px 11px; background: var(--surface); border: 1px solid var(--control-line); border-radius: 9px; font-size: 16px }
+.field textarea { min-height: 76px; resize: vertical }
+.amount-box { position: relative }
+.amount-box input { font-size: 27px; font-weight: 750; padding-right: 44px }
+.amount-box em { position: absolute; top: 50%; right: 13px; transform: translateY(-50%); color: var(--muted); font-style: normal }
+.tiny { color: var(--muted); font-size: 12px; font-weight: 400 }
+.form-actions { display: flex; gap: 8px; margin-top: 18px }
+.form-actions button { min-height: 44px; flex: 1 }
+.form-actions .primary { flex: 2 }
+
+.saved-msg { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 9px; padding: 8px 11px; margin-bottom: 12px; border-radius: 10px; background: var(--accent-soft); font-size: 12px }
+.saved-msg button { min-height: 34px; margin-left: auto; color: var(--accent); font-size: 12px }
+.history-list { list-style: none; padding: 0 12px; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden }
+.history-list:empty { display: none }
+.history-list button { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 12px; text-align: left; white-space: normal; border: 0; border-radius: 0; padding: 11px 4px }
+.history-list li + li { border-top: 1px solid var(--line) }
+.history-list small { display: block; color: var(--muted); font-weight: 400 }
+#transaction-detail { width: min(460px, calc(100% - 24px)); padding: 20px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); background: var(--surface) }
+#transaction-detail::backdrop { background: #203a5c66 }
+#transaction-detail h2 { margin: 0; font-size: 20px }
+#transaction-detail p { margin: 4px 0; color: var(--muted) }
+#transaction-detail ul { padding: 0; max-height: 45vh; overflow: auto }
+#transaction-detail li { list-style: none; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 9px 0; border-bottom: 1px solid var(--line) }
+.detail-actions { display: flex; gap: 5px }
+.detail-actions button { min-height: 34px; padding: 4px 7px }
+.detail-actions button:last-child { color: var(--negative) }
+
+@container (min-width: 650px) {
+  .appbar { padding: 17px 26px }
+  .content { padding: 24px 26px }
+  .view-heading h2 { font-size: 25px }
+  .filters { grid-template-columns: auto minmax(260px, 1fr); align-items: start }
+  .filters > .custom-range { grid-column: 1 / -1; grid-row: 2 }
+  .filters > .segments { justify-self: end; min-width: 260px }
+  .chart-card, .result-table { padding: 16px 19px }
+  .plot { height: 220px }
+  .cumulative .plot { height: 170px }
+  .form-panel { margin: 12px auto; padding: 23px }
+  th, td { font-size: 13px; padding: 9px 12px }
+}
+@container (max-width: 350px) {
+  .content, .appbar { padding-inline: 11px }
+  .view-heading { gap: 5px }
+  .view-heading h2 { font-size: 18px }
+  .history-link { padding-inline: 6px; font-size: 12px }
+  .chart-card, .result-table { padding: 11px }
+  th, td { font-size: 11px; padding-inline: 3px }
+}
+@media (max-width: 650px) {
+  .studio { position: static; padding: 9px 10px }
+  .studio-controls button { padding-inline: 7px; font-size: 11px }
+  main { padding: 12px 8px }
+  .frame { border-radius: 13px }
+}
+#chart-preview {
+  position: fixed; z-index: 10; pointer-events: none; width: max-content;
+  max-width: min(220px, calc(100vw - 16px)); padding: 8px 10px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--control-line);
+  border-radius: 9px; box-shadow: 0 4px 14px #203a5c24; font-size: 12px;
+}
+#chart-preview > strong { display: block; margin-bottom: 4px }
+.preview-row { display: flex; justify-content: space-between; gap: 12px }
+.preview-row span { color: var(--muted); overflow-wrap: anywhere }
+.preview-row strong { flex-shrink: 0; font-variant-numeric: tabular-nums }
+.preview-trades { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line) }
+.preview-count { margin: 4px 0 0; color: var(--muted) }
+[data-amount-error] { margin: -8px 0 14px }
+[data-amount-error]:empty { display: none }
+[aria-invalid="true"] { border-color: var(--negative) !important }
+.plot .chart-guide { stroke: var(--axis); stroke-width: 1.5; pointer-events: none }
+.plot .chart-guide[hidden] { display: none }
+#csv-preview { width: min(440px, calc(100% - 24px)); padding: 20px; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); background: var(--surface) }
+#csv-preview [hidden] { display: none }
+#csv-preview::backdrop { background: #203a5c66 }
+#csv-preview h2 { margin: 0; font-size: 20px }
+#csv-preview p { color: var(--muted) }
+#csv-preview dl > div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line) }
+#csv-preview dd { margin: 0; font-weight: 650 }
+</style>
+</head>
+<body>
+<header class="studio">
+ <div class="studio-title">MOA 와이어프레임</div>
+ <div class="studio-controls">
+ <button id="boardBtn" class="active">전체 프레임</button><button id="protoBtn">프로토타입</button>
+ <button id="mobileBtn">휴대폰</button><button id="desktopBtn">데스크톱</button>
+ <button id="editBtn">문구 편집</button><button id="downloadBtn">편집 HTML 다운로드</button><button id="resetBtn">초기화</button>
+ </div>
+</header>
+<main id="main">
+<p class="edit-hint">문구를 바꾼 뒤 편집 HTML을 다운로드하세요.</p>
+<section class="device-section current" id="mobile"><div class="section-head"><h2>휴대폰</h2></div><div class="frames mobile-grid" id="mobileFrames"></div></section>
+<section class="device-section" id="desktop"><div class="section-head"><h2>데스크톱</h2></div><div class="frames desktop-grid" id="desktopFrames"></div></section>
+</main>
+<dialog id="csv-preview" aria-labelledby="csv-preview-title">
+  <h2 id="csv-preview-title">CSV 가져오기 미리보기</h2>
+  <p>예시 파일로 덮어쓰기 절차를 확인할 수 있어요.</p>
+  <dl>
+    <div><dt>파일</dt><dd>MOA-예시.csv</dd></div>
+    <div><dt>현재 거래</dt><dd data-current-count></dd></div>
+    <div><dt>가져올 거래</dt><dd>3건</dd></div>
+  </dl>
+  <p>덮어쓰기를 확인하면 현재 기록을 백업한 뒤 선택한 CSV의 기록으로 교체해요.</p>
+  <form method="dialog" class="form-actions">
+    <button value="cancel" autofocus>취소</button>
+    <button class="primary" value="overwrite">기존 기록 덮어쓰기</button>
+  </form>
+  <p data-csv-result role="status" hidden></p>
+</dialog>
+<div id="chart-preview" hidden aria-hidden="true"></div>
+<dialog id="transaction-detail"><form method="dialog"><h2></h2><p></p><div data-values></div><ul></ul><button>닫기</button></form></dialog>
+<script id="savedEdits" type="application/json">{}</script>
+<script>
+'use strict';
+const TODAY=new Date().toLocaleDateString('sv-SE');
+const BASE=[
+ {date:'2026-12-02',kind:'수입',amount:320000,category:'급여'},
+ {date:'2026-12-04',kind:'지출',amount:46000,category:'장보기'},
+ {date:'2026-12-08',kind:'수입',amount:120000,category:'기타 수입'},
+ {date:'2026-12-08',kind:'지출',amount:26000,category:'교통·차량'},
+ {date:'2026-12-13',kind:'지출',amount:71000,category:'생활용품'},
+ {date:'2026-12-16',kind:'수입',amount:80000,category:'기타 수입'},
+ {date:'2026-12-16',kind:'지출',amount:23000,category:'장보기'}
+];
+const DEMO={date:TODAY,kind:'지출',amount:12000,category:'생활용품',memo:''};
+const CATEGORIES=['장보기','외식·배달','생활용품','주거·공과금','교통·차량','통신','의류·미용','의료·건강','보험','교육','여가·문화','선물·경조사','기타 지출'];
+const INCOME_CATEGORIES=['급여','상여·성과급','부수입','금융수입','기타 수입'];
+const STATES=['home','entry','saved','table','history'];
+const NAMES=['홈 · 그래프','지출 입력','홈 · 저장 후','홈 · 표','거래 내역'];
+const money=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const dateMs=s=>Date.parse(s+'T00:00:00Z');
+const iso=n=>new Date(n).toISOString().slice(0,10);
+const day=86400000;
+const dlabel=s=>s.slice(5).replace('-','.');
+const escapeHTML=s=>String(s).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+const settings=()=>({unit:'일별',range:'전체 기간',metric:'전체',records:BASE.map(tx=>({...tx})), latest:null, editIndex:null, entryFrom:'home', customStart:BASE[0].date, customEnd:TODAY,historyFrom:'home',historyMonth:'전체 기간',historyMetric:'전체',entryKind:'지출',current:'home',tableSource:'saved'});
+let state={mobile:settings(),desktop:settings()}, mode='board', device='mobile', editing=false;
+let edits={};try{edits=JSON.parse(document.getElementById('savedEdits').textContent)}catch(e){}
+const E=(key,value,tag='span')=>'<'+tag+' data-edit="'+key+'">'+escapeHTML(edits[key]??value)+'</'+tag+'>';
+const cfg=(dev)=>state[dev];
+function allData(dev, screen) {
+  const c = cfg(dev);
+  if (c.latest || c.records.length !== BASE.length) return c.records;
+  const preview = mode === 'board' && (screen === 'saved' || (screen === 'table' && c.tableSource === 'saved'));
+  return preview ? [...c.records, DEMO] : c.records;
+}
+function sum(tx){return tx.reduce((a,t)=>{a[t.kind==='수입'?'inc':'exp']+=t.amount;return a},{inc:0,exp:0})}
+function bucket(d,unit){const dt=new Date(dateMs(d));if(unit==='주별'){let dow=(dt.getUTCDay()+6)%7;return iso(+dt-dow*day)}if(unit==='월별')return d.slice(0,7)+'-01';if(unit==='연도별')return d.slice(0,4)+'-01-01';return d}
+function bucketLabel(d,u){return u==='연도별'?d.slice(0,4):u==='월별'?d.slice(0,7):u==='주별'?dlabel(d)+' 주':dlabel(d)}
+function data(dev,screen){let c=cfg(dev),tx=allData(dev,screen).slice().sort((a,b)=>a.date.localeCompare(b.date)),end=TODAY;let start=tx[0]?.date??TODAY;if(c.range==='직접 선택'){start=c.customStart;end=c.customEnd}else if(c.range!=='전체 기간'){let days={'최근 7일':7,'최근 30일':30,'최근 90일':90,'최근 365일':365}[c.range];start=iso(dateMs(end)-(days-1)*day)}
+let groups=new Map(),prior=sum(tx.filter(t=>t.date<start));let balance=prior.inc-prior.exp;for(let t of tx.filter(t=>t.date>=start&&t.date<=end)){let key=bucket(t.date,c.unit);if(!groups.has(key))groups.set(key,{date:key,inc:undefined,exp:undefined,net:0,cum:0});let g=groups.get(key);const total=t.kind==='수입'?'inc':'exp';const category=t.kind+':'+t.category;g[total]=(g[total]??0)+t.amount;g[category]=(g[category]??0)+t.amount;}
+let rows=[...groups.values()].sort((a,b)=>a.date.localeCompare(b.date));for(let g of rows){g.net=(g.inc??0)-(g.exp??0);balance+=g.net;g.cum=balance}
+return {rows,start,end,balance,firstDate:tx[0]?.date??'',hasHistory:tx.some(tx=>tx.date<=end)}}
+const series={inc:{name:'총수입',color:'var(--income)',dash:'',cls:'',marker:'circle'},exp:{name:'총지출',color:'var(--expense)',dash:'7 4',cls:'exp',marker:'square'},net:{name:'수지',color:'var(--net)',dash:'2 4',cls:'net',marker:'diamond'},cum:{name:'누적 수지',color:'var(--income)',dash:'',cls:'',marker:'circle'}};
+const metrics = {'전체':['inc','exp','net'],'수입':['inc'],'지출':['exp'],'수지':['net']};
+for (const [kind, categories] of [['수입', INCOME_CATEGORIES], ['지출', CATEGORIES]]) {
+  for (const category of categories) {
+    series[kind + ':' + category] = {
+      ...series[kind === '수입' ? 'inc' : 'exp'], name: category,
+    };
+  }
+}
+const keys = metric => metrics[metric] ?? [metric];
+function group(dev,screen,field,items,active){return '<div class="segments" role="group" aria-label="'+field+'">'+items.map(v=>'<button type="button" data-filter="'+field+'" data-value="'+v+'" class="'+(v===active?'active':'')+'" aria-pressed="'+(v===active)+'">'+E(dev+'-'+screen+'-'+field+'-'+v,v)+'</button>').join('')+'</div>'}
+function filterSelect(field, label, options, active) {
+  const option = (value, text) => '<option value="'+value+'"' +
+    (value===active?' selected':'')+'>'+text+'</option>';
+  const groups = options.map(item => Array.isArray(item)
+    ? '<optgroup label="'+item[0]+'">'+item[1].map(name=>option(item[0]+':'+name,name)).join('')+'</optgroup>'
+    : option(item,item));
+  return '<select data-filter="'+field+'" aria-label="'+label+'">'+groups.join('')+'</select>';
+}
+function navBtn(dev,screen,to,label,cls=''){return '<button type="button" data-nav="'+to+'" class="'+cls+'">'+E(dev+'-'+screen+'-nav-'+to+'-'+label,label)+'</button>'}
+function balanceSummary(d) {
+  return d.hasHistory?'<p class="balance-summary">'+d.end+' 기준 <strong>'+money(d.balance)+'</strong></p>':'';
+}
+function chartCard(dev,screen,kind,d){let cumulative=kind==='cum',ks=cumulative?['cum']:keys(cfg(dev).metric);let title=cumulative?'누적 수지':cfg(dev).metric.includes(':')?series[cfg(dev).metric].name+' 추이':'수입·지출 추이';return '<section class="chart-card '+(cumulative?'cumulative':'')+'"><h3>'+E(dev+'-'+screen+'-'+kind+'-title',title)+'</h3>'+(cumulative&&d.firstDate?'<p class="chart-sub">'+E(dev+'-'+screen+'-formula','계산 시작일 '+d.firstDate)+'</p>':'')+'<div class="legend">'+ks.map(k=>'<span><i class="line-key '+series[k].cls+'"></i>'+series[k].name+'</span>').join('')+'</div><svg class="plot" data-plot="'+kind+'" role="group" aria-label="'+title+'"></svg><div class="chart-foot"><span>단위: 원</span></div>'+(cumulative?balanceSummary(d):'')+'</section>'}
+function tableAmount(key, value) {
+  if (value === undefined) return '<td></td>';
+  const isBalance = key === 'net' || key === 'cum';
+  const sign = value > 0 ? 'positive' : value < 0 ? 'negative' : 'zero';
+  const cellClass = isBalance ? ' class="balance-' + sign + '"' : '';
+  const prefix = isBalance && value > 0 ? '+' : '';
+  return '<td' + cellClass + '>' + prefix + money(value) + '</td>';
+}
+function bounds(date, unit, d) {
+  const last = new Date(dateMs(date));
+  if (unit==='주별') last.setUTCDate(last.getUTCDate()+6);
+  if (unit==='월별') last.setUTCMonth(last.getUTCMonth()+1,0);
+  if (unit==='연도별') last.setUTCMonth(11,31);
+  return [[date,d.start].sort()[1],[iso(+last),d.end].sort()[0]];
+}
+function detailAttrs(date,key) {
+  return ' data-detail="'+date+'" data-series="'+key+'"';
+}
+function tableHTML(dev,screen,d) {
+  const c=cfg(dev);
+  return [keys(c.metric),['cum']].map(columns=>{
+    const cumulative=columns[0]==='cum', rows=d.rows.filter(row=>columns.some(key=>row[key]!==undefined));
+    const body=rows.map(row=>{
+      const [start,end]=bounds(row.date,c.unit,d);
+      return '<tr><td><button class="date-link"'+detailAttrs(row.date,columns.length===1?columns[0]:'all')+'>'+
+        (start===end?start:start+' ~ '+end)+'</button></td>'+columns.map(key=>tableAmount(key,row[key])).join('')+'</tr>';
+    }).join('');
+    return '<section class="result-table"><h3>'+(cumulative?'누적 수지':'거래 집계')+'</h3>'+
+      (cumulative&&d.firstDate?'<p class="period-text">계산 시작일 '+d.firstDate+'</p>':'')+
+      '<div class="table-box"><div class="table-wrap"><table><thead><tr><th>기간</th>'+
+      columns.map(key=>'<th>'+series[key].name+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody>'+
+      (rows.length&&!cumulative?'<tfoot><tr><td>합계</td>'+
+        columns.map(key=>tableAmount(key,rows.reduce((total,row)=>total+(row[key]??0),0))).join('')+'</tr></tfoot>':'')+
+      '</table></div></div>'+(cumulative?balanceSummary(d):'')+'</section>';
+  }).join('');
+}
+function customRange(c) {
+  if(c.range!=='직접 선택') return '';
+  return '<form class="custom-range" data-range-form><label>시작일<input name="start" type="date" required value="'+c.customStart+
+    '"></label><label>종료일<input name="end" type="date" required value="'+c.customEnd+
+    '"></label><button>적용</button><span role="alert" data-error></span></form>';
+}
+function header(dev, screen, actions = '') {
+  return '<header class="appbar"><div class="logo">'+E(dev+'-'+screen+'-logo','MOA')+'</div>'+actions+'</header>';
+}
+function homeHTML(dev, screen) {
+  const c = cfg(dev), d = data(dev, screen);
+  const isTable = screen === 'table';
+  const source = isTable ? c.tableSource : screen;
+  const actions = '<div class="action-row">'+navBtn(dev,screen,'income','+ 수입','transaction-action')+
+    navBtn(dev,screen,'entry','− 지출','transaction-action')+'</div>';
+  const latest = c.latest ?? (mode==='board' && source==='saved' ? DEMO : null);
+  const saved = source === 'saved' && latest
+    ? '<div class="saved-msg"><b>✓ 저장 완료</b><span>'+dlabel(latest.date)+' · '+
+      escapeHTML(latest.category)+' '+escapeHTML(latest.kind)+' '+money(latest.amount)+'</span>'+
+      navBtn(dev,screen,'show-latest','방금 기록 보기')+'</div>'
+    : '';
+  return header(dev,screen,actions)+'<div class="content">'+saved+
+    '<div class="view-heading"><h2>'+E(dev+'-'+screen+'-view-title','거래 추이')+'</h2>'+
+    '<div class="segments">'+navBtn(dev,screen,source,'그래프',isTable?'':'active')+
+    navBtn(dev,screen,'table','표',isTable?'active':'')+'</div>'+navBtn(dev,screen,'history','거래 내역','history-link')+'</div>'+
+    '<div class="filters"><div class="filter-selects">'+
+    filterSelect('range','조회 기간',['최근 7일','최근 30일','최근 90일','최근 365일','전체 기간','직접 선택'],c.range)+
+    filterSelect('metric','항목',[...Object.keys(metrics),['수입',INCOME_CATEGORIES],['지출',CATEGORIES]],c.metric)+
+    '</div>'+customRange(c)+group(dev,screen,'unit',['일별','주별','월별','연도별'],c.unit)+'</div>'+
+    '<p class="period-text">'+d.start.replaceAll('-','.')+' ~ '+d.end.replaceAll('-','.')+'</p>'+
+    (isTable?tableHTML(dev,screen,d):chartCard(dev,screen,'trend',d)+chartCard(dev,screen,'cum',d))+
+    '</div>';
+}
+function parseAmount(value) {
+  const text=String(value??'').trim();
+  if (!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(text)) return null;
+  const amount=Number(text.replaceAll(',',''));
+  return Number.isSafeInteger(amount)&&amount>0?amount:null;
+}
+function entryHTML(dev) {
+  const c=cfg(dev), tx=c.records[c.editIndex], kind=c.entryKind;
+  const categories=kind==='수입'?INCOME_CATEGORIES:CATEGORIES;
+  return header(dev,'entry')+'<div class="content form-frame"><div class="form-panel"><h1 class="form-title">'+
+    E(dev+'-entry-title',kind+(tx?' 수정':' 입력'))+'</h1><form>'+
+    '<label class="field"><span>금액</span><div class="amount-box"><input name="amount" type="text" inputmode="numeric" value="'+
+    (tx?tx.amount.toLocaleString('ko-KR'):'')+'" required aria-label="금액" aria-describedby="'+dev+'-amount-error"><em>원</em></div></label><p class="tiny" data-amount-error role="alert" id="'+dev+'-amount-error"></p>'+
+    '<label class="field"><span>카테고리</span><select name="category">'+categories.map(category=>
+      '<option'+(category===(tx?.category??(kind==='지출'?'생활용품':'급여'))?' selected':'')+'>'+category+'</option>').join('')+'</select></label>'+
+    '<label class="field"><span>날짜</span><input name="date" type="date" max="'+TODAY+'" value="'+(tx?.date??TODAY)+'" required></label>'+
+    '<label class="field"><span>메모 <span class="tiny">선택</span></span><textarea name="memo" placeholder="메모를 입력하세요">'+
+    escapeHTML(tx?.memo??'')+'</textarea></label><div class="form-actions">'+navBtn(dev,'entry','cancel','취소')+
+    '<button type="submit" class="primary">'+E(dev+'-entry-save','저장')+'</button></div><p class="tiny" role="alert" data-error></p></form></div></div>';
+}
+function signedTransactionAmount(tx) {
+  const income = tx.kind === '수입';
+  return '<strong class="'+(income?'balance-positive':'balance-negative')+'">'+
+    (income?'+':'−')+money(tx.amount)+'</strong>';
+}
+function historyHTML(dev) {
+  const c=cfg(dev);
+  const months=['전체 기간',...new Set(c.records.map(tx=>tx.date.slice(0,7)).sort().reverse())];
+  if(!months.includes(c.historyMonth))c.historyMonth='전체 기간';
+  const rows=c.records.map((tx,index)=>({tx,index})).filter(({tx})=>
+    (c.historyMonth==='전체 기간'||tx.date.startsWith(c.historyMonth))&&
+    ['전체',tx.kind,tx.kind+':'+tx.category].includes(c.historyMetric)
+  ).sort((a,b)=>b.tx.date.localeCompare(a.tx.date)||b.index-a.index);
+  return header(dev,'history',navBtn(dev,'history','history-back','차트로 돌아가기'))+
+    '<div class="content"><div class="view-heading"><h2>거래 내역</h2>'+navBtn(dev,'history','csv-preview','CSV 이전 시안')+'</div><div class="filters"><div class="filter-selects">'+
+    filterSelect('historyMonth','거래 월',months,c.historyMonth)+
+    filterSelect('historyMetric','거래 항목',['전체','수입','지출',['수입',INCOME_CATEGORIES],['지출',CATEGORIES]],c.historyMetric)+
+    '</div></div><ul class="history-list">'+
+    rows.map(({tx,index})=>'<li><button type="button" data-history-tx="'+index+'"><span>'+escapeHTML(tx.category)+
+      '<small>'+tx.date+(tx.memo?' · '+escapeHTML(tx.memo):'')+'</small></span>'+signedTransactionAmount(tx)+'</button></li>').join('')+'</ul></div>';
+}
+function markup(dev,screen) {
+  if(screen==='entry')return entryHTML(dev);
+  if(screen==='history')return historyHTML(dev);
+  return homeHTML(dev,screen);
+}
+function frame(dev,screen){return document.getElementById(dev+'-'+screen)}
+function draw(dev,screen){let f=frame(dev,screen);if(!f)return;let d=data(dev,screen),c=cfg(dev);for(let svg of f.querySelectorAll('[data-plot]')){let box=svg.getBoundingClientRect();if(box.width<20)continue;let W=box.width,H=box.height,L=52,R=12,T=12,B=25,innerW=W-L-R,innerH=H-T-B;let ks=svg.dataset.plot==='cum'?['cum']:keys(c.metric),rows=d.rows.filter(row=>ks.some(key=>row[key]!==undefined));if(!rows.length){svg.innerHTML='';continue}let values=rows.flatMap(r=>ks.map(k=>r[k]).filter(value=>value!==undefined));let lo=Math.min(0,...values),hi=Math.max(0,...values),span=hi-lo||1000,step=Math.pow(10,Math.floor(Math.log10(span/3)));let steps=[1,2,2.5,5,10].map(i=>i*step),gridStep=steps.find(i=>i>=span/4)||steps.at(-1);lo=Math.floor(lo/gridStep)*gridStep;hi=Math.ceil(hi/gridStep)*gridStep;if(hi===lo)hi=lo+gridStep;let first=dateMs(bucket(d.start,c.unit)),last=dateMs(bucket(d.end,c.unit));let X=v=>L+5+(last===first?.5:(dateMs(v)-first)/(last-first))*(innerW-10),Y=v=>T+(hi-v)/(hi-lo)*innerH;let grid='',labels='',marks='';for(let v=lo;v<=hi+gridStep*.001;v+=gridStep){let y=Y(v);grid+='<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="'+(v===0?'var(--axis)':'var(--grid)')+'" '+(v===0?'':'stroke-dasharray="2 3"')+'/>';labels+='<text class="tick" x="'+(L-5)+'" y="'+(y+3)+'" text-anchor="end">'+Math.round(v).toLocaleString('ko-KR')+'</text>'}
+let selected=[];if(rows.length<=1)selected=rows;else{const minGap=c.unit==='월별'||c.unit==='주별'?65:40;selected=[rows[0]];for(let r of rows.slice(1,-1)){if(X(r.date)-X(selected.at(-1).date)>=minGap&&X(rows.at(-1).date)-X(r.date)>=minGap)selected.push(r)}if(X(rows.at(-1).date)-X(selected.at(-1).date)<minGap&&selected.length>1)selected.pop();selected.push(rows.at(-1));}for(let r of selected){let x=X(r.date);grid+='<line x1="'+x+'" y1="'+(H-B)+'" x2="'+x+'" y2="'+(H-B+4)+'" stroke="var(--axis)"/>';labels+='<text class="tick" x="'+x+'" y="'+(H-8)+'" text-anchor="'+(r===selected[0]&&selected.length>1?'start':r===selected.at(-1)&&selected.length>1?'end':'middle')+'">'+bucketLabel(r.date,c.unit)+'</text>'}
+for(let k of ks){let s=series[k],points=rows.filter(row=>row[k]!==undefined),path=points.map((r,i)=>(i?'L':'M')+X(r.date)+' '+Y(r[k])).join(' ');marks+='<path d="'+path+'" fill="none" stroke="'+s.color+'" stroke-width="1.8" stroke-dasharray="'+s.dash+'" stroke-linejoin="round"/>';for(let r of points){let x=X(r.date),y=Y(r[k]),title='<title>'+r.date+' '+s.name+' '+money(r[k])+'</title>';
+marks+=s.marker==='square'?'<rect x="'+(x-2.7)+'" y="'+(y-2.7)+'" width="5.4" height="5.4" fill="var(--surface)" stroke="'+s.color+'" stroke-width="1.5">'+title+'</rect>':s.marker==='diamond'?'<path d="M'+x+' '+(y-3.6)+' L'+(x+3.6)+' '+y+' L'+x+' '+(y+3.6)+' L'+(x-3.6)+' '+y+' Z" fill="var(--surface)" stroke="'+s.color+'" stroke-width="1.4">'+title+'</path>':'<circle cx="'+x+'" cy="'+y+'" r="2.8" fill="'+s.color+'" stroke="var(--surface)" stroke-width=".6">'+title+'</circle>';}}
+rows.forEach((row,index)=>{
+  const x=X(row.date);
+  const left=index===0?L:(X(rows[index-1].date)+x)/2;
+  const right=index===rows.length-1?W-R:(x+X(rows[index+1].date))/2;
+  const key=ks.length===1?ks[0]:'all';
+  marks+='<rect x="'+left+'" y="'+T+'" width="'+(right-left)+'" height="'+innerH+
+    '" fill="transparent" role="button" tabindex="0" aria-label="'+row.date+' 거래 상세" data-chart-x="'+x+'"'+detailAttrs(row.date,key)+'/>';
+});
+svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.innerHTML=grid+'<line x1="'+L+'" y1="'+T+'" x2="'+L+'" y2="'+(H-B)+'" stroke="var(--axis)"/><line x1="'+L+'" y1="'+(H-B)+'" x2="'+(W-R)+'" y2="'+(H-B)+'" stroke="var(--axis)"/>'+'<line class="chart-guide" hidden x1="0" x2="0" y1="'+T+'" y2="'+(H-B)+'"/>'+marks+labels}}
+function refresh(dev,only=null){hidePreview();for(let screen of STATES){if(only&&screen!==only)continue;frame(dev,screen).innerHTML=markup(dev,screen)} syncEdit();requestAnimationFrame(()=>STATES.forEach(s=>draw(dev,s)))}
+function build(){for(let dev of ['mobile','desktop']){document.getElementById(dev+'Frames').innerHTML=STATES.map((s,i)=>'<article class="frame-wrap '+(s==='home'?'selected':'')+'" data-screen="'+s+'" data-device="'+dev+'"><div class="frame-name"><span>'+NAMES[i]+'</span></div><div id="'+dev+'-'+s+'" class="frame '+dev+'-frame"></div></article>').join('');refresh(dev)}}
+function selectScreen(dev,s){state[dev].current=s;device=dev;document.querySelectorAll('[data-device="'+dev+'"]').forEach(w=>w.classList.toggle('selected',w.dataset.screen===s));document.querySelectorAll('.device-section').forEach(x=>x.classList.toggle('current',x.id===dev));requestAnimationFrame(()=>{draw(dev,s);let f=frame(dev,s);if(mode==='board'){f.closest('.frame-wrap').scrollIntoView({behavior:'smooth',block:'start'});f.classList.add('hit');setTimeout(()=>f.classList.remove('hit'),1100)}else window.scrollTo({top:0,behavior:'smooth'})});updateToolbar()}
+function updateToolbar(){document.getElementById('boardBtn').classList.toggle('active',mode==='board');document.getElementById('protoBtn').classList.toggle('active',mode==='prototype');document.getElementById('mobileBtn').classList.toggle('active',mode==='prototype'&&device==='mobile');document.getElementById('desktopBtn').classList.toggle('active',mode==='prototype'&&device==='desktop');document.getElementById('main').classList.toggle('prototype',mode==='prototype');document.querySelectorAll('.device-section').forEach(x=>x.classList.toggle('current',x.id===device))}
+function syncEdit(){document.body.classList.toggle('editing',editing);document.querySelectorAll('[data-edit]').forEach(el=>{el.contentEditable=editing?'true':'false';el.spellcheck=false});document.getElementById('editBtn').classList.toggle('active',editing)}
+function detailData(target) {
+  const {device,screen}=target.closest('[data-device]').dataset;
+  const c=cfg(device),d=data(device,screen),key=target.dataset.series;
+  const row=d.rows.find(row=>row.date===target.dataset.detail);
+  const [start,end]=bounds(row.date,c.unit,d);
+  const transactions=allData(device,screen).filter(tx=>{
+    if(tx.date<start||tx.date>end)return false;
+    if(key.includes(':'))return tx.kind+':'+tx.category===key;
+    if(key==='inc')return tx.kind==='수입';
+    if(key==='exp')return tx.kind==='지출';
+    return true;
+  }).sort((a,b)=>a.date.localeCompare(b.date));
+  const amounts=(key==='all'?['inc','exp','net']:[key]).map(k=>[
+    series[k].name, row[k]===undefined?'—':money(row[k]),
+  ]);
+  return {device,screen,key,period:start===end?start:start+' ~ '+end,transactions,amounts};
+}
+function openDetail(target) {
+  const {device,screen,key,period,transactions,amounts}=detailData(target);
+  const totals=amounts.map(([name,value])=>name+' '+value).join(' · ');
+  showDetail(device,screen,key==='all'?'거래 상세':totals,period,transactions,key==='all'?totals:'');
+}
+const preview=document.getElementById('chart-preview');
+let previewTarget=null;
+function hidePreview() {
+  if(previewTarget)previewTarget.ownerSVGElement.querySelector('.chart-guide')?.setAttribute('hidden','');
+  preview.hidden=true;
+  previewTarget=null;
+}
+document.getElementById('main').addEventListener('pointermove',event=>{
+  const target=event.target.closest('svg [data-detail]');
+  if(!target||event.pointerType!=='mouse'||editing){hidePreview();return}
+  if(previewTarget!==target){
+    hidePreview();
+    const guide=target.ownerSVGElement.querySelector('.chart-guide');
+    guide.setAttribute('x1',target.dataset.chartX);
+    guide.setAttribute('x2',target.dataset.chartX);
+    guide.removeAttribute('hidden');
+    const {period,amounts,transactions}=detailData(target);
+    const rows=amounts.map(([label,value])=>'<div class="preview-row"><span>'+label+
+      '</span><strong>'+value+'</strong></div>').join('');
+    const trades=transactions.slice(0,2).map(tx=>'<div class="preview-row"><span>'+
+      escapeHTML(tx.category)+'</span>'+signedTransactionAmount(tx)+'</div>').join('');
+    const more=transactions.length-2;
+    preview.innerHTML='<strong>'+period+'</strong>'+rows+
+      (trades?'<div class="preview-trades">'+trades+'</div>':'')+
+      (more>0?'<p class="preview-count">외 '+more+'건</p>':'');
+    preview.hidden=false;
+    previewTarget=target;
+  }
+  const offset=12, margin=8, width=preview.offsetWidth, height=preview.offsetHeight;
+  const left=event.clientX+offset+width<=window.innerWidth-margin
+    ? event.clientX+offset : event.clientX-offset-width;
+  preview.style.left=Math.max(margin,left)+'px';
+  preview.style.top=Math.max(margin,Math.min(event.clientY+offset,window.innerHeight-height-margin))+'px';
+});
+document.getElementById('main').addEventListener('pointerleave',hidePreview);
+window.addEventListener('scroll',hidePreview,{capture:true,passive:true});
+function showDetail(device,screen,title,period,transactions,totals='') {
+  hidePreview();
+  const dialog=document.getElementById('transaction-detail'),c=cfg(device);
+  dialog.dataset.device=device;
+  dialog.dataset.screen=screen;
+  dialog.querySelector('h2').textContent=title;
+  dialog.querySelector('[data-values]').textContent=totals;
+  dialog.querySelector('p').textContent=period;
+  dialog.querySelector('ul').innerHTML=transactions.map(tx=>{
+    const index=c.records.indexOf(tx);
+    const actions=index<0?'':'<div class="detail-actions"><button type="button" data-edit-tx="'+index+'">수정</button>'+
+      '<button type="button" data-delete-tx="'+index+'">삭제</button></div>';
+    return '<li><span>'+tx.date+' · '+escapeHTML(tx.category)+(tx.memo?' · '+escapeHTML(tx.memo):'')+
+      '</span>'+signedTransactionAmount(tx)+actions+'</li>';
+  }).join('');
+  dialog.showModal();
+}
+document.getElementById('transaction-detail').addEventListener('click',event=>{
+  const button=event.target.closest('[data-edit-tx],[data-delete-tx]');
+  if(!button)return;
+  const dialog=event.currentTarget,{device:dev,screen}=dialog.dataset,c=cfg(dev);
+  const index=Number(button.dataset.editTx??button.dataset.deleteTx);
+  if(button.hasAttribute('data-delete-tx')){
+    if(!window.confirm('이 거래를 삭제할까요?'))return;
+    const [removed]=c.records.splice(index,1);
+    if(c.latest===removed)c.latest=null;
+    dialog.close();
+    for(const view of ['home','saved','table','history'])refresh(dev,view);
+    return;
+  }
+  c.editIndex=index;
+  c.entryFrom=screen;
+  c.entryKind=c.records[index].kind;
+  dialog.close();
+  refresh(dev,'entry');
+  selectScreen(dev,'entry');
+});
+document.getElementById('main').addEventListener('keydown',event=>{
+  const target=event.target.closest('svg [data-detail]');
+  if(target&&['Enter',' '].includes(event.key)){event.preventDefault();openDetail(target)}
+});
+document.getElementById('main').addEventListener('click',e=>{if(editing&&e.target.closest('[data-edit]')){e.preventDefault();return}const point=e.target.closest('[data-detail]');if(point){openDetail(point);return}const b=e.target.closest('button'),wrap=e.target.closest('[data-device]');if(!b||!wrap)return;let dev=wrap.dataset.device,c=cfg(dev);
+if(b.hasAttribute('data-history-tx')){
+  const tx=c.records[Number(b.dataset.historyTx)];
+  showDetail(dev,'history','거래 상세',tx.date,[tx]);
+  return;
+}if(b.dataset.filter){
+  const {filter,value}=b.dataset;
+  c[filter]=value;
+  for(const view of ['home','saved','table'])refresh(dev,view);
+  frame(dev,wrap.dataset.screen).querySelector('button[data-filter="'+filter+'"][aria-pressed="true"]').focus({preventScroll:true});
+  return;
+}if(b.dataset.nav){e.preventDefault();let dest=b.dataset.nav;if(dest==='show-latest'){
+  const tx=c.latest??DEMO;
+  showDetail(dev,wrap.dataset.screen,'방금 저장한 거래',tx.date,[tx]);
+  return;
+}
+if(dest==='csv-preview'){openCsvPreview(c.records.length);return}
+if(dest==='history'){c.historyFrom=wrap.dataset.screen;refresh(dev,'history')}
+if(dest==='history-back')dest=c.historyFrom;
+if(dest==='cancel'){c.editIndex=null;dest=c.entryFrom;}if(dest==='income'||dest==='entry'){c.editIndex=null;c.entryFrom=wrap.dataset.screen;c.entryKind=dest==='income'?'수입':'지출';refresh(dev,'entry');dest='entry'}if(dest==='table'&&!['table','entry'].includes(wrap.dataset.screen)){c.tableSource=wrap.dataset.screen==='home'?'home':'saved';refresh(dev,'table')}selectScreen(dev,dest)}});
+const csvPreview=document.getElementById('csv-preview');
+function openCsvPreview(count) {
+  csvPreview.querySelector('[data-current-count]').textContent=count.toLocaleString('ko-KR')+'건';
+  const result=csvPreview.querySelector('[data-csv-result]');
+  result.hidden=true;
+  csvPreview.querySelector('form').hidden=false;
+  csvPreview.showModal();
+}
+csvPreview.addEventListener('submit',event=>{
+  if(event.submitter?.value!=='overwrite')return;
+  event.preventDefault();
+  const result=csvPreview.querySelector('[data-csv-result]');
+  result.textContent='이 시안에서는 확인 흐름만 보여줘요. 실제 기록은 그대로예요.';
+  result.hidden=false;
+  event.target.hidden=true;
+  const done=document.createElement('button');
+  done.textContent='닫기';
+  done.addEventListener('click',()=>csvPreview.close());
+  result.append(' ',done);
+  done.focus();
+});
+document.getElementById('main').addEventListener('change', event => {
+  const select = event.target.closest('select[data-filter]');
+  if (!select) return;
+  const {device, screen} = select.closest('[data-device]').dataset;
+  const field = select.dataset.filter;
+  cfg(device)[field] = select.value;
+  for (const view of screen==='history'?['history']:['home','saved','table']) refresh(device, view);
+  frame(device, screen).querySelector('select[data-filter="'+field+'"]').focus({preventScroll:true});
+});
+document.getElementById('main').addEventListener('submit',e=>{e.preventDefault();if(editing)return;const form=e.target,{device:dev,screen}=form.closest('[data-device]').dataset,c=cfg(dev),f=new FormData(form);
+if(form.hasAttribute('data-range-form')){
+  const start=f.get('start'),end=f.get('end');
+  if(!start||!end||start>end){form.querySelector('[data-error]').textContent='시작일과 종료일을 확인해 주세요.';return}
+  c.customStart=start;c.customEnd=end;
+  for(const view of ['home','saved','table'])refresh(dev,view);
+  frame(dev,screen).querySelector('[data-range-form] button').focus({preventScroll:true});
+  return;
+}
+const amount=parseAmount(f.get('amount'));
+const amountField=form.elements.amount;
+if(amount===null){
+  form.querySelector('[data-amount-error]').textContent='1원 이상의 정수를 입력해 주세요. 예: 12,000';
+  amountField.setAttribute('aria-invalid','true');
+  amountField.focus();
+  return;
+}
+if(!f.get('date')||f.get('date')>TODAY){form.querySelector('[data-error]').textContent='오늘 또는 이전 날짜를 선택해 주세요.';return}
+c.tableSource='saved';const tx={kind:c.entryKind,amount,category:f.get('category'),date:f.get('date'),memo:f.get('memo')};
+if(c.editIndex===null)c.records.push(tx);else c.records[c.editIndex]=tx;
+c.editIndex=null;c.latest=tx;refresh(dev,'home');refresh(dev,'saved');refresh(dev,'table');refresh(dev,'history');selectScreen(dev,['table','history'].includes(c.entryFrom)?c.entryFrom:'saved')});
+document.getElementById('main').addEventListener('input',event=>{
+  const target=event.target;
+  if(editing&&target.dataset.edit)edits[target.dataset.edit]=target.textContent;
+  if(target.name==='amount'){
+    target.removeAttribute('aria-invalid');
+    target.form.querySelector('[data-amount-error]').textContent='';
+  }
+});
+document.getElementById('boardBtn').onclick=()=>{mode='board';updateToolbar();requestAnimationFrame(redraw);window.scrollTo(0,0)};
+document.getElementById('protoBtn').onclick=()=>{mode='prototype';updateToolbar();selectScreen(device,cfg(device).current)};
+for(let dev of ['mobile','desktop'])document.getElementById(dev+'Btn').onclick=()=>{device=dev;if(mode==='board'){document.getElementById(dev).scrollIntoView({behavior:'smooth'});updateToolbar()}else selectScreen(dev,cfg(dev).current)};
+document.getElementById('editBtn').onclick=()=>{editing=!editing;syncEdit()};
+document.getElementById('downloadBtn').onclick=()=>{let clone=document.documentElement.cloneNode(true);clone.querySelector('#savedEdits').textContent=JSON.stringify(edits).replace(/</g,'\\u003c');clone.querySelector('#chart-preview').hidden=true;clone.querySelector('#chart-preview').innerHTML='';clone.querySelector('#mobileFrames').innerHTML='';clone.querySelector('#desktopFrames').innerHTML='';clone.querySelector('body').classList.remove('editing');clone.querySelector('#main').classList.remove('prototype');let blob=new Blob(['<!doctype html>\n'+clone.outerHTML],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='MOA_wireframe_edited.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+document.getElementById('resetBtn').onclick=()=>{if(editing)editing=false;state={mobile:settings(),desktop:settings()};edits={};device='mobile';mode='board';build();updateToolbar();syncEdit();window.scrollTo(0,0)};
+function redraw(){hidePreview();for(let dev of ['mobile','desktop'])for(let screen of ['home','saved','table'])draw(dev,screen)}
+let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(redraw,50)});
+build();updateToolbar();syncEdit();requestAnimationFrame(redraw);
+</script>
+</body>
+</html>
