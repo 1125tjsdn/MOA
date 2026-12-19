@@ -731,26 +731,28 @@ class _ReportCard extends StatelessWidget {
         if (value > maximum) maximum = value;
       }
     }
-    if (minimum == maximum) maximum = 1;
+    final unit = minimum <= -1000000 || maximum >= 1000000 ? 1000 : 1;
+    final firstTick = (minimum / unit).floor();
+    final lastTick = minimum == maximum ? 1 : (maximum / unit).ceil();
     const axisStyle = TextStyle(fontSize: 11);
     final painter = TextPainter(
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     );
     var axisWidth = 44.0;
-    for (final value in [minimum, maximum]) {
+    for (final value in [firstTick, lastTick]) {
       painter.text = TextSpan(text: formatAmount(value), style: axisStyle);
       painter.layout();
       final requiredWidth = painter.width + 12;
       if (requiredWidth > axisWidth) axisWidth = requiredWidth;
     }
     painter.dispose();
-    return LineChart(
+    final chart = LineChart(
       LineChartData(
         minX: maxX == 0 ? -1 : 0,
         maxX: maxX == 0 ? 1 : maxX,
-        minY: minimum.toDouble(),
-        maxY: maximum.toDouble(),
+        minY: (firstTick * unit).toDouble(),
+        maxY: (lastTick * unit).toDouble(),
         lineBarsData: [
           for (var index = 0; index < items.length; index++)
             LineChartBarData(
@@ -799,10 +801,13 @@ class _ReportCard extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: axisWidth,
-              interval: ((maximum - minimum) / 4).ceilToDouble(),
+              interval: (((lastTick - firstTick) / 4).ceil() * unit).toDouble(),
               getTitlesWidget: (value, meta) => SideTitleWidget(
                 meta: meta,
-                child: Text(formatAmount(value.round()), style: axisStyle),
+                child: Text(
+                  formatAmount((value / unit).round()),
+                  style: axisStyle,
+                ),
               ),
             ),
           ),
@@ -832,6 +837,14 @@ class _ReportCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(unit == 1000 ? '단위: 천 원' : '단위: 원', style: axisStyle),
+        const SizedBox(height: 4),
+        Expanded(child: chart),
+      ],
     );
   }
 }
