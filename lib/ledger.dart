@@ -57,7 +57,7 @@ DateTime calendarDay(DateTime date) =>
 
 String dateText(DateTime date) => date.toIso8601String().substring(0, 10);
 
-String money(int amount, {bool signed = false}) {
+String formatAmount(int amount, {bool signed = false}) {
   final digits = amount.abs().toString().replaceAllMapped(
     RegExp(r'\B(?=(\d{3})+(?!\d))'),
     (_) => ',',
@@ -67,9 +67,11 @@ String money(int amount, {bool signed = false}) {
       : signed && amount > 0
       ? '+'
       : '';
-  return '$sign$digits'
-      '원';
+  return '$sign$digits';
 }
+
+String money(int amount, {bool signed = false}) =>
+    '${formatAmount(amount, signed: signed)}원';
 
 int? parseAmount(String input) {
   final value = input.trim();

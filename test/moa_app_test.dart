@@ -37,7 +37,7 @@ void main() {
       expect(find.text('1원 이상의 정수를 입력해 주세요.'), findsOneWidget);
       await tester.enterText(
         find.widgetWithText(TextFormField, '금액'),
-        '12,000',
+        '1,000,000',
       );
       await tester.runAsync(() async {
         await tester.tap(find.text('저장'));
@@ -51,7 +51,7 @@ void main() {
           file.readAsStringSync(),
           calendarDay(DateTime.now()),
         ).single.amount,
-        12000,
+        1000000,
       );
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -62,9 +62,12 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
       await tester.pumpAndSettle();
+      expect(find.text('1,000,000'), findsWidgets);
+      expect(find.text('−1,000,000'), findsWidgets);
+      expect(find.text('1M'), findsNothing);
       await tester.tap(find.text('표'));
       await tester.pumpAndSettle();
-      expect(find.text('−12,000원'), findsWidgets);
+      expect(find.text('−1,000,000원'), findsWidgets);
       await tester.tap(find.text('거래 내역'));
       await tester.pumpAndSettle();
       expect(find.text('생활용품'), findsOneWidget);

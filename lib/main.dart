@@ -666,7 +666,10 @@ class _ReportCard extends StatelessWidget {
                   Text(itemLabel(item), style: TextStyle(color: _color(item))),
               ],
             ),
-            SizedBox(height: 165, child: buckets.isEmpty ? null : _chart()),
+            SizedBox(
+              height: 165,
+              child: buckets.isEmpty ? null : _chart(context),
+            ),
           ],
           if (balance case final value?) ...[
             const Divider(),
@@ -698,16 +701,42 @@ class _ReportCard extends StatelessWidget {
     );
   }
 
-  Widget _chart() {
+  Widget _chart(BuildContext context) {
     final points = [
       for (final item in items)
         buckets.where((bucket) => _value(bucket, item) != null).toList(),
     ];
     final maxX = end.difference(start).inDays.toDouble();
+    var minimum = 0;
+    var maximum = 0;
+    for (final item in items) {
+      for (final bucket in buckets) {
+        final value = _value(bucket, item);
+        if (value == null) continue;
+        if (value < minimum) minimum = value;
+        if (value > maximum) maximum = value;
+      }
+    }
+    if (minimum == maximum) maximum = 1;
+    const axisStyle = TextStyle(fontSize: 11);
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    var axisWidth = 44.0;
+    for (final value in [minimum, maximum]) {
+      painter.text = TextSpan(text: formatAmount(value), style: axisStyle);
+      painter.layout();
+      final requiredWidth = painter.width + 12;
+      if (requiredWidth > axisWidth) axisWidth = requiredWidth;
+    }
+    painter.dispose();
     return LineChart(
       LineChartData(
         minX: maxX == 0 ? -1 : 0,
         maxX: maxX == 0 ? 1 : maxX,
+        minY: minimum.toDouble(),
+        maxY: maximum.toDouble(),
         lineBarsData: [
           for (var index = 0; index < items.length; index++)
             LineChartBarData(
@@ -752,8 +781,16 @@ class _ReportCard extends StatelessWidget {
               },
             ),
           ),
-          leftTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: true, reservedSize: 44),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: axisWidth,
+              interval: ((maximum - minimum) / 4).ceilToDouble(),
+              getTitlesWidget: (value, meta) => SideTitleWidget(
+                meta: meta,
+                child: Text(formatAmount(value.round()), style: axisStyle),
+              ),
+            ),
           ),
         ),
         lineTouchData: LineTouchData(
